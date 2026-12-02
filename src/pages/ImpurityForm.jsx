@@ -63,8 +63,8 @@ export const ImpurityForm = () => {
   });
 
   const [pricingTiers, setPricingTiers] = useState([
-    { size: '50 mg', price: 250, isBestValue: false },
-    { size: '100 mg', price: 450, isBestValue: true },
+    { size: '50 mg', price: '', isBestValue: false },
+    { size: '100 mg', price: '', isBestValue: true },
   ]);
 
   // Document Files to upload with multipart
@@ -149,7 +149,12 @@ export const ImpurityForm = () => {
             }
 
             if (Array.isArray(p.pricingTiers) && p.pricingTiers.length > 0) {
-              setPricingTiers(p.pricingTiers);
+              setPricingTiers(
+                p.pricingTiers.map((tier) => ({
+                  ...tier,
+                  price: tier.price ?? '',
+                }))
+              );
             }
 
             if (p.documents) {
@@ -888,7 +893,6 @@ export const ImpurityForm = () => {
                   step="any"
                   value={tier.price}
                   onChange={(e) => updatePricingTier(idx, 'price', e.target.value)}
-                  placeholder="450"
                   className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-sm text-emerald-700 font-bold focus:outline-hidden focus:border-emerald-500"
                 />
               </div>
