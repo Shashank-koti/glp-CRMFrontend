@@ -62,10 +62,11 @@ export const ImpurityForm = () => {
     shippingConditions: 'Ambient Temperature',
   });
 
-  const [pricingTiers, setPricingTiers] = useState([
-    { size: '50 mg', price: '', isBestValue: false },
-    { size: '100 mg', price: '', isBestValue: true },
-  ]);
+  const DEFAULT_UNIT_SIZES = ['25 mg', '50 mg', '100 mg'];
+
+  const [pricingTiers, setPricingTiers] = useState(
+    DEFAULT_UNIT_SIZES.map((size) => ({ size, price: '', isBestValue: false }))
+  );
 
   // Document Files to upload with multipart
   const [docFiles, setDocFiles] = useState({
@@ -149,12 +150,40 @@ export const ImpurityForm = () => {
             }
 
             if (Array.isArray(p.pricingTiers) && p.pricingTiers.length > 0) {
-              setPricingTiers(
-                p.pricingTiers.map((tier) => ({
+              const normalizeSizeKey = (s = '') => String(s).toLowerCase().replace(/\s+/g, '');
+              const standardKeys = new Set(DEFAULT_UNIT_SIZES.map(normalizeSizeKey));
+              const tierByKey = new Map();
+              p.pricingTiers.forEach((tier) => {
+                if (tier?.size) {
+                  tierByKey.set(normalizeSizeKey(tier.size), tier);
+                }
+              });
+
+              const normalizedDefaults = DEFAULT_UNIT_SIZES.map((size) => {
+                const existing = tierByKey.get(normalizeSizeKey(size));
+                return {
+                  ...(existing || {}),
+                  size,
+                  price: existing?.price ?? '',
+                  isBestValue: Boolean(existing?.isBestValue),
+                };
+              });
+
+              const extraPricedTiers = p.pricingTiers
+                .filter(
+                  (tier) =>
+                    tier?.size &&
+                    !standardKeys.has(normalizeSizeKey(tier.size)) &&
+                    tier.price !== undefined &&
+                    tier.price !== null &&
+                    tier.price !== ''
+                )
+                .map((tier) => ({
                   ...tier,
                   price: tier.price ?? '',
-                }))
-              );
+                }));
+
+              setPricingTiers([...normalizedDefaults, ...extraPricedTiers]);
             }
 
             if (p.documents) {
@@ -316,20 +345,23 @@ export const ImpurityForm = () => {
       return;
     }
 
-    // SECTION 3 VALIDATION: Commercial Quantities & Pricing Tiers
+    // SECTION 3: Commercial Quantities & Pricing Tiers (price is optional)
     const cleanedPricing = pricingTiers
-      .filter((t) => t.size && String(t.size).trim() && t.price !== '' && t.price !== null && !isNaN(Number(t.price)) && Number(t.price) >= 0)
-      .map((t) => ({
-        size: t.size.trim(),
-        price: Number(t.price),
-        description: t.description?.trim() || '',
-        isBestValue: Boolean(t.isBestValue),
-      }));
-
-    if (cleanedPricing.length === 0) {
-      toast.error('At least one commercial pricing tier (Unit Size & Price) is required (Section 3).');
-      return;
-    }
+      .filter((t) => t.size && String(t.size).trim())
+      .map((t) => {
+        const hasPrice =
+          t.price !== '' &&
+          t.price !== null &&
+          t.price !== undefined &&
+          !isNaN(Number(t.price)) &&
+          Number(t.price) >= 0;
+        return {
+          size: t.size.trim(),
+          price: hasPrice ? Number(t.price) : null,
+          description: t.description?.trim() || '',
+          isBestValue: Boolean(t.isBestValue),
+        };
+      });
 
     try {
       setSubmitting(true);
@@ -853,8 +885,8 @@ export const ImpurityForm = () => {
       {/* SECTION 3: Pricing Tiers */}
       <Card>
         <CardHeader
-          title="3. Commercial Quantities & Pricing Tiers *"
-          subtitle="Configure unit sizes (mg, g) and commercial pricing for client quotes (At least 1 tier required)"
+          title="3. Commercial Quantities & Pricing Tiers"
+          subtitle="Configure unit sizes (mg, g) and optional commercial pricing for client quotes"
           action={
             <Button size="sm" variant="secondary" icon={Plus} onClick={addPricingTier}>
               Add Tier
@@ -884,11 +916,10 @@ export const ImpurityForm = () => {
 
               <div className="w-full sm:w-36">
                 <label className="block text-[11px] font-bold text-slate-600 mb-1 uppercase">
-                  Price ($ USD) *
+                  Price ($ USD)
                 </label>
                 <input
                   type="number"
-                  required
                   min="0"
                   step="any"
                   value={tier.price}
@@ -923,7 +954,7 @@ export const ImpurityForm = () => {
           {pricingTiers.length === 0 && (
             <div className="text-center py-6 text-amber-800 text-xs border border-dashed border-amber-300 bg-amber-50/50 rounded-xl flex flex-col items-center justify-center gap-2">
               <AlertCircle className="w-5 h-5 text-amber-600" />
-              <span className="font-semibold">At least one commercial pricing tier is compulsory.</span>
+              <span className="font-semibold">No pricing tiers configured (optional — empty prices show as Request Quote).</span>
               <button
                 type="button"
                 onClick={addPricingTier}
