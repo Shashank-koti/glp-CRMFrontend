@@ -390,7 +390,7 @@ export const ImpurityForm = () => {
 
       const parsedAltCas = typeof specifications.alternateCas === 'string'
         ? specifications.alternateCas
-          .split(',')
+          .split(/[,;]+/)
           .map((c) => c.trim())
           .filter(Boolean)
         : Array.isArray(specifications.alternateCas)
@@ -750,7 +750,7 @@ export const ImpurityForm = () => {
               type="text"
               value={specifications.alternateCas}
               onChange={(e) => setSpecifications({ ...specifications, alternateCas: e.target.value })}
-              placeholder="e.g. 143201-11-0, 503612-47-3"
+              placeholder="e.g. 55290-66-9 (HCl salt), 143201-11-0"
               className="w-full px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 font-mono-code focus:outline-hidden focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
             />
           </div>
